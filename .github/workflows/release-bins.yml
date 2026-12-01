@@ -1,0 +1,81 @@
+name: Release firmware binaries
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install PlatformIO
+        run: pip install platformio
+
+      - name: Prepare secrets
+        run: cp src/secrets.example.h src/secrets.h
+
+      - name: Build firmware (esp32dev)
+        run: pio run -e esp32dev
+
+      - name: Build firmware (esp32-c3)
+        run: pio run -e c3
+
+      - name: Build blocklist
+        run: make blocklist
+
+      - name: Collect release binaries
+        run: |
+          set -euo pipefail
+          OUT=release-bins
+          mkdir -p "$OUT/esp32dev" "$OUT/esp32-c3" "$OUT/flat"
+          PIO_HOME="${HOME}/.platformio"
+          BOOT_APP0="$PIO_HOME/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"
+
+          for ENV in esp32dev c3; do
+            BUILD=".pio/build/$ENV"
+            cp "$BUILD/bootloader.bin" "$OUT/$ENV/bootloader.bin"
+            cp "$BUILD/partitions.bin" "$OUT/$ENV/partitions.bin"
+            cp "$BUILD/firmware.bin"   "$OUT/$ENV/firmware.bin"
+            cp "$BOOT_APP0"            "$OUT/$ENV/boot_app0.bin"
+            cp blocklist.bin           "$OUT/$ENV/blocklist.bin"
+            for f in bootloader.bin partitions.bin firmware.bin boot_app0.bin blocklist.bin; do
+              cp "$OUT/$ENV/$f" "$OUT/flat/${ENV}-${f}"
+            done
+          done
+
+          (cd "$OUT" && sha256sum flat/* > SHA256SUMS.txt)
+
+          tar -C "$OUT" -czf esp32dev-bins.tar.gz esp32dev
+          tar -C "$OUT" -czf esp32-c3-bins.tar.gz esp32-c3
+
+          ls -lh "$OUT" "$OUT/flat" esp32dev-bins.tar.gz esp32-c3-bins.tar.gz
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-bins
+          path: |
+            release-bins/**
+            esp32dev-bins.tar.gz
+            esp32-c3-bins.tar.gz
+
+      - name: Upload binaries to GitHub release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-bins/flat/*
+            release-bins/SHA256SUMS.txt
+            esp32dev-bins.tar.gz
+            esp32-c3-bins.tar.gz
