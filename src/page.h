@@ -5,7 +5,7 @@ const char PAGE[] PROGMEM = R"HTML(<!doctype html>
 <head>
 <meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1">
-<title>ESP32 AdBlock</title>
+<title>Fri AdBlock</title>
 <style>
   body   { font:14px system-ui,sans-serif; margin:0; background:#0d1117; color:#c9d1d9 }
   header { background:#161b22; padding:14px 18px; border-bottom:1px solid #30363d }
