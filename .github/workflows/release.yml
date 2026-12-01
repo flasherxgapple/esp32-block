@@ -1,4 +1,4 @@
-name: web-flasher
+name: Release firmware binaries
 
 on:
   release:
@@ -6,13 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: true
+  contents: write
 
 jobs:
   build:
@@ -27,35 +21,41 @@ jobs:
       - name: Install PlatformIO
         run: pip install platformio
 
-      - name: Build firmware
-        run: |
-          cp src/secrets.example.h src/secrets.h
-          pio run -e esp32dev
+      - name: Prepare secrets
+        run: cp src/secrets.example.h src/secrets.h
+
+      - name: Build firmware (esp32dev)
+        run: pio run -e esp32dev
 
       - name: Build blocklist
         run: make blocklist
 
-      - name: Assemble site
+      - name: Collect release binaries
         run: |
-          mkdir -p site
-          cp docs/index.html site/
+          set -euo pipefail
+          OUT=release-bins
+          mkdir -p "$OUT"
           BUILD=.pio/build/esp32dev
-          cp "$BUILD/bootloader.bin" "$BUILD/partitions.bin" "$BUILD/firmware.bin" site/
-          cp "$HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin" site/
-          cp blocklist.bin site/
-          VERSION="${{ github.event.release.tag_name || github.ref_name }}"
-          jq --arg v "${VERSION#v}" '.version=$v' docs/manifest.json > site/manifest.json
+          BOOT_APP0="$HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"
 
-      - uses: actions/upload-pages-artifact@v3
+          cp "$BUILD/bootloader.bin" "$OUT/bootloader.bin"
+          cp "$BUILD/partitions.bin" "$OUT/partitions.bin"
+          cp "$BUILD/firmware.bin"   "$OUT/firmware.bin"
+          cp "$BOOT_APP0"            "$OUT/boot_app0.bin"
+          cp blocklist.bin           "$OUT/blocklist.bin"
+
+          (cd "$OUT" && sha256sum *.bin > SHA256SUMS.txt)
+          ls -lh "$OUT"
+
+      - uses: actions/upload-artifact@v4
         with:
-          path: site
+          name: esp32dev-firmware-bins
+          path: release-bins/**
 
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - id: deploy
-        uses: actions/deploy-pages@v4
+      - name: Upload binaries to GitHub release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-bins/*.bin
+            release-bins/SHA256SUMS.txt
