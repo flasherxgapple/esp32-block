@@ -18,8 +18,8 @@ static const uint64_t MASK = (1ULL << (HASH_BYTES * 8)) - 1;
 // default lists: global ads/trackers/malware aggregators (OISD + Hagezi) + base + Russian
 static const char *DEFAULT_SOURCES[] = {
     "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
-    "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro.plus-onlydomains.txt",
-    "https://raw.githubusercontent.com/sjhgvr/oisd/main/domainswild2_big.txt",
+//    "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro.plus-onlydomains.txt",
+//    "https://raw.githubusercontent.com/sjhgvr/oisd/main/domainswild2_big.txt",
     "https://raw.githubusercontent.com/Zalexanninev15/NoADS_RU/main/hosts/blocker.txt",
     "https://raw.githubusercontent.com/Zalexanninev15/NoADS_RU/main/hosts/blockerFL.txt",
 };
